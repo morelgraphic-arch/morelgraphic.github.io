@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d6ecff">
+<title>Habit Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,Roboto,sans-serif;background:#fff;color:#14324d;max-width:480px;margin:auto;padding-bottom:110px}
+header{background:#d6ecff;padding:32px 20px 24px;border-radius:0 0 28px 28px}
+h1{font-size:26px}
+#tgl{font-size:14px;color:#4a6a85;margin-top:2px}
+.bar{height:8px;background:#fff;border-radius:8px;margin-top:18px;overflow:hidden}
+#isi{height:100%;width:0;background:#4aa8f0;transition:width .3s}
+#ringkas{font-size:13px;margin-top:8px}
+ul{list-style:none;padding:16px 16px 0}
+li{border:1px solid #e1eef9;border-radius:18px;padding:14px;margin-bottom:12px}
+.atas{display:flex;align-items:center;gap:12px}
+.cek{width:44px;height:44px;border-radius:50%;border:2px solid #4aa8f0;background:#fff;color:#fff;font-size:22px;flex:none}
+.cek.on{background:#4aa8f0}
+.info{flex:1;min-width:0}
+.nama{font-weight:600;overflow-wrap:anywhere}
+.streak{font-size:12px;color:#5b7c97}
+.hapus{border:0;background:none;color:#9ab3c8;font-size:22px;width:36px;height:36px}
+.minggu{display:flex;justify-content:space-between;margin-top:12px}
+.hari{font-size:11px;color:#7d98ae;text-align:center}
+.hari i{display:block;width:22px;height:22px;border-radius:7px;background:#eef6fd;margin:4px auto 0}
+.hari i.on{background:#4aa8f0}
+#kosong{text-align:center;color:#7d98ae;padding:48px 30px}
+form{position:fixed;bottom:0;left:0;right:0;max-width:480px;margin:auto;display:flex;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e1eef9}
+input{flex:1;min-width:0;font-size:16px;padding:14px;border:1px solid #cfe4f7;border-radius:14px;outline-color:#4aa8f0}
+form button{border:0;border-radius:14px;background:#4aa8f0;color:#fff;font-size:24px;width:54px}
+</style>
+</head>
+<body>
+<header>
+<h1>Habit Tracker</h1>
+<p id="tgl"></p>
+<div class="bar"><div id="isi"></div></div>
+<p id="ringkas"></p>
+</header>
+<ul id="daftar"></ul>
+<p id="kosong">Belum ada kebiasaan.<br>Tulis satu di bawah, lalu tekan +.</p>
+<form id="form">
+<input id="baru" placeholder="Contoh: Minum air putih" maxlength="60" autocomplete="off">
+<button aria-label="Tambah">+</button>
+</form>
+<script>
+const $=id=>document.getElementById(id);
+let data=[];
+try{data=JSON.parse(localStorage.getItem('habit-data'))||[]}catch(e){}
+const simpan=()=>{try{localStorage.setItem('habit-data',JSON.stringify(data))}catch(e){}};
+const kunci=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const mundur=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
+function beruntun(h){
+  let n=h.hari[kunci(mundur(0))]?0:1,s=0;
+  while(h.hari[kunci(mundur(n))]){s++;n++}
+  return s;
+}
+function el(tag,cls,teks){const e=document.createElement(tag);if(cls)e.className=cls;if(teks!=null)e.textContent=teks;return e}
+function tampil(){
+  const hariIni=kunci(new Date());
+  $('tgl').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'});
+  const ul=$('daftar');ul.textContent='';
+  data.forEach((h,i)=>{
+    const li=el('li'),atas=el('div','atas'),on=!!h.hari[hariIni];
+    const cek=el('button','cek'+(on?' on':''),on?'✓':'');
+    cek.setAttribute('aria-label','Tandai '+h.nama);
+    cek.onclick=()=>{on?delete h.hari[hariIni]:h.hari[hariIni]=1;simpan();tampil()};
+    const info=el('div','info');
+    info.append(el('div','nama',h.nama),el('div','streak',beruntun(h)+' hari beruntun'));
+    const x=el('button','hapus','×');
+    x.setAttribute('aria-label','Hapus '+h.nama);
+    x.onclick=()=>{if(confirm('Hapus "'+h.nama+'"?')){data.splice(i,1);simpan();tampil()}};
+    atas.append(cek,info,x);
+    const m=el('div','minggu');
+    for(let n=6;n>=0;n--){
+      const d=mundur(n),k=el('div','hari',d.toLocaleDateString('id-ID',{weekday:'short'}));
+      k.append(el('i',h.hari[kunci(d)]?'on':''));m.append(k);
+    }
+    li.append(atas,m);ul.append(li);
+  });
+  const selesai=data.filter(h=>h.hari[hariIni]).length;
+  $('isi').style.width=data.length?selesai/data.length*100+'%':'0';
+  $('ringkas').textContent=selesai+' dari '+data.length+' selesai hari ini';
+  $('kosong').hidden=data.length>0;
+}
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const nama=$('baru').value.trim();
+  if(!nama)return;
+  data.push({nama,hari:{}});$('baru').value='';simpan();tampil();
+};
+document.addEventListener('visibilitychange',tampil);
+tampil();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
